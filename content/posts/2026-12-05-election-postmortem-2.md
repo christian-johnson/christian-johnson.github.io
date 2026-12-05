@@ -21,7 +21,7 @@ A couple things jump out.
 First: the House forecast was pretty terrible, relatively speaking. At no point was it competitive with the other models out there, or the prediction markets.
 
 Second: on the other hand, the Senate and Governorship forecasts were roughly in line with the other models - and even better than them at some points! But in early October, the scores dropped pretty dramatically. In the Senate, I went from having the best model, to one of the worst (it ended up somewhere in the middle).
-We can trace that drop in accuracy to this commit - which I confess Claude wrote without my full understanding.
+We can trace that drop in accuracy to [this commit](https://github.com/christian-johnson/election-forecast/commit/85e103d8411d116f9d874ee4f974f714abc99068) - which I confess Claude wrote without my full understanding.
 
 That commit added an extra source of uncertainty that was fit by the MCMC process. The extra uncertainty applied to all races in a given state; the idea was that if the polls were directionally biased in, say, Texas, we should be able to fit that and remove the bias. Effectively that meant leaning harder on the priors in each state, and less on the polls. In a big wave election like 2026, it turns out the model should have been relying more on the polls, not less.
 
