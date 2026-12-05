@@ -1,0 +1,316 @@
+<!-- Brier score over time: this model vs. prediction markets and forecasters (2026 midterms).
+     Built by scripts/build_blog_chart.py; edit blog/brier-chart.template.html, not the output.
+     Hugo: copy brier-chart.html to layouts/shortcodes/ and use the brier-chart shortcode in a post. -->
+<figure class="brier-viz">
+<style>
+/* Text, grid and gray lines are mixed from the page's text color (--ink, set by the script from
+   the blog's computed color), so they follow any theme. Series hues have light and dark steps;
+   the script adds .bv-dark when the page text is light. */
+.brier-viz {
+  --ink: currentColor;
+  --ink-2: color-mix(in srgb, var(--ink) 75%, transparent);
+  --muted: color-mix(in srgb, var(--ink) 55%, transparent);
+  --grid: color-mix(in srgb, var(--ink) 12%, transparent);
+  --axis: color-mix(in srgb, var(--ink) 28%, transparent);
+  --s-model: #1baf7a;
+  --s-polymarket: #6250d6;
+  --s-kalshi: #eb6834;
+  --s-forecast: color-mix(in srgb, var(--ink) 25%, transparent);
+  --s-forecast-hi: var(--ink-2);
+  margin: 1.5rem 0;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.brier-viz.bv-dark { --s-model: #199e70; --s-polymarket: #9085e9; --s-kalshi: #d95926; }
+.brier-viz .bv-title { color: var(--ink); font-weight: 600; font-size: 15px; margin: 0 0 2px; }
+.brier-viz .bv-sub { color: var(--ink-2); margin: 0 0 10px; font-size: 13px; }
+/* Blog themes often style buttons, lists and paragraphs; reset what the layout depends on. */
+.brier-viz button { font: inherit; margin: 0; box-shadow: none; text-transform: none; letter-spacing: normal; }
+.brier-viz .bv-tabs { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; padding: 2px; margin-bottom: 8px; }
+.brier-viz .bv-tabs button {
+  font-size: 13px; line-height: 1.4; color: var(--ink-2); background: none; border: 0;
+  border-radius: 6px; padding: 3px 12px; cursor: pointer;
+}
+/* No bold on the selected tab: a wider label would shift its neighbors. */
+.brier-viz .bv-tabs button[aria-pressed="true"] { background: var(--grid); color: var(--ink); }
+/* Legend doubles as the readout: each entry shows its score on the day under the cursor. */
+.brier-viz .bv-day { color: var(--muted); font-size: 12.5px; line-height: 1.15; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.brier-viz .bv-legend {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 2px 14px; margin: 0 0 6px; padding: 0; list-style: none; line-height: 1.15;
+}
+.brier-viz .bv-legend li { margin: 0; padding: 0; line-height: 1.15; }
+.brier-viz .bv-legend li::before, .brier-viz .bv-legend li::marker { content: none; }
+.brier-viz .bv-legend button {
+  font-size: 13px; line-height: 1.15; color: var(--ink-2); background: none; border: 0; padding: 0;
+  min-height: 0; height: auto; cursor: default; display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+}
+.brier-viz .bv-legend button.bv-on { color: var(--ink); text-shadow: 0.4px 0 0 currentColor; }
+.brier-viz .bv-legend .bv-empty { visibility: hidden; }
+/* Model-version switch, under the chart */
+.brier-viz .bv-switch-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; line-height: 1.15; color: var(--ink-2); }
+.brier-viz .bv-switch {
+  position: relative; flex: none; width: 30px; height: 17px; padding: 0; border: 0; border-radius: 9px;
+  background: var(--axis); cursor: pointer; transition: background 120ms;
+}
+.brier-viz .bv-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
+  background: #fff; transition: transform 120ms;
+}
+.brier-viz .bv-switch[aria-checked="true"] { background: var(--s-model); }
+.brier-viz .bv-switch[aria-checked="true"]::after { transform: translateX(13px); }
+.brier-viz .bv-switch:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.brier-viz .bv-legend i { flex: none; width: 16px; height: 0; border-top: 2px solid; border-radius: 2px; }
+.brier-viz .bv-legend .bv-model i { border-top-width: 3.5px; }
+.brier-viz .bv-legend b {
+  flex: none; min-width: 3.3em; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.brier-viz .bv-legend span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brier-viz svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.brier-viz svg text { fill: var(--muted); font-size: 12px; }
+.brier-viz .bv-line { fill: none; stroke-linejoin: round; stroke-linecap: round; transition: opacity 120ms, stroke-width 120ms; }
+.brier-viz .bv-dim .bv-line:not(.bv-on), .brier-viz .bv-dim .bv-end:not(.bv-on) { opacity: 0.18; }
+.brier-viz .bv-hit { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
+.brier-viz figcaption { color: var(--ink-2); font-size: 12.5px; margin-top: 8px; }
+.brier-viz figcaption p { margin: 0 0 6px; }
+</style>
+<p class="bv-title">Predictive accuracy (Brier score) by days before the election</p>
+<p class="bv-sub">Lower is better; the axis is flipped so up means more accurate.</p>
+<div class="bv-tabs" role="group" aria-label="Office"></div>
+<p class="bv-day" aria-live="polite"></p>
+<ul class="bv-legend"></ul>
+<div class="bv-plot"></div>
+<div class="bv-switch-row">
+  <button type="button" class="bv-switch" role="switch" aria-checked="true" aria-labelledby="bv-switch-label"></button>
+  <span id="bv-switch-label">With commit 85e103d</span>
+</div>
+<figcaption>
+  <p>Market and forecaster lines are read off the
+  <a href="https://www.nytimes.com/interactive/2026/11/06/business/polymarket-kalshi-prediction-markets-midterm-elections-accuracy.html">New York Times' charts</a>
+  (accurate to about ±0.001); FiftyPlusOne made no governor forecasts. My model's line is computed from its archived daily forecasts, which start Oct. 4, scored on
+  the races called by Nov. 11. Switching off “With commit 85e103d” shows the model as it stood before that Oct. 9 update, re-run on each day's polls; it is identical before Oct. 9 and was not published at the time. For the House, my model is scored on the 410 called races with both a Democrat and a Republican; the Times scored 395, leaving out races it had no call for by Nov. 5.
+  <a href="https://github.com/christian-johnson/election-forecast">Code and data</a>.</p>
+</figcaption>
+<script>
+(() => {
+  const DATA = {"senate":{"dates":["2026-08-05","2026-08-06","2026-08-07","2026-08-08","2026-08-09","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-16","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-23","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-30","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-05","2026-09-06","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-20","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-10","2026-10-11","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-17","2026-10-18","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-24","2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03"],"names":{"forecast_1":"Race to the WH","forecast_2":"FiftyPlusOne","forecast_3":"Silver Bulletin"},"series":{"polymarket":[0.0836,0.0836,0.0835,0.0827,0.0828,0.0827,0.0819,0.0807,0.081,0.0811,0.0811,0.0812,0.0817,0.0812,0.0806,0.08,0.0804,0.08,0.0804,0.0811,0.0811,0.0786,0.0779,0.0785,0.0786,0.0793,0.0786,0.0795,0.0804,0.0799,0.0797,0.0797,0.08,0.0801,0.0797,0.0802,0.0821,0.08,0.0796,0.08,0.0762,0.0748,0.0737,0.0742,0.0732,0.0762,0.0744,0.0715,0.064,0.0631,0.0663,0.0678,0.0689,0.0696,0.0699,0.0693,0.0693,0.0708,0.0682,0.0662,0.0665,0.066,0.0642,0.0637,0.0645,0.065,0.0651,0.0648,0.0647,0.0643,0.0646,0.0651,0.0647,0.0646,0.064,0.0633,0.0612,0.0611,0.0576,0.0577,0.0575,0.0575,0.059,0.0585,0.0567,0.0508,0.0484,0.0462,0.0469,0.0409,0.0381],"kalshi":[0.0856,0.0853,0.0851,0.0847,0.0853,0.0844,0.0819,0.0807,0.081,0.0822,0.083,0.0828,0.083,0.0829,0.0822,0.0824,0.0827,0.0827,0.0821,0.0811,0.0791,0.079,0.0813,0.081,0.0805,0.0793,0.0805,0.0795,0.0824,0.0826,0.0833,0.0839,0.0838,0.0828,0.0815,0.0821,0.0821,0.08,0.0814,0.08,0.0806,0.0786,0.0779,0.0772,0.0755,0.076,0.0744,0.0715,0.0679,0.0672,0.0667,0.0678,0.0689,0.0714,0.0721,0.071,0.0711,0.0708,0.0682,0.0662,0.0665,0.066,0.0642,0.0637,0.0663,0.065,0.0668,0.0665,0.0665,0.0671,0.0668,0.0671,0.0647,0.0646,0.064,0.0633,0.0612,0.0609,0.0576,0.0577,0.0594,0.0607,0.059,0.0585,0.0567,0.0508,0.0484,0.0462,0.0468,0.0409,0.04],"forecast_1":[0.0659,0.0662,0.0668,0.0668,0.0668,0.0691,0.0701,0.0708,0.0716,0.0715,0.0715,0.0719,0.072,0.072,0.0703,0.0713,0.0713,0.0713,0.0713,0.0712,0.0709,0.0713,0.0716,0.0717,0.0718,0.0713,0.0707,0.0706,0.0657,0.066,0.0663,0.0657,0.0661,0.0664,0.0672,0.0648,0.0582,0.0483,0.0482,0.0547,0.0588,0.0592,0.0593,0.0602,0.0583,0.0579,0.058,0.0581,0.0554,0.0522,0.052,0.0518,0.0507,0.0492,0.0484,0.0463,0.0467,0.048,0.0411,0.0433,0.0447,0.0452,0.047,0.047,0.0471,0.0471,0.0479,0.0483,0.0481,0.0487,0.0485,0.0509,0.051,0.0521,0.0522,0.05,0.0512,0.0481,0.0475,0.0475,0.0479,0.049,0.0496,0.0499,0.0475,0.0443,0.0429,0.0439,0.0415,0.0353,0.036],"forecast_2":[0.0733,0.0732,0.0732,0.0734,0.0732,0.0732,0.0727,0.072,0.0723,0.0734,0.0725,0.0727,0.0726,0.0726,0.0726,0.0726,0.0726,0.0726,0.0726,0.0725,0.0725,0.0726,0.0721,0.0726,0.0726,0.0744,0.074,0.0711,0.0691,0.072,0.0715,0.0715,0.0715,0.07,0.0699,0.0677,0.0619,0.0612,0.0608,0.0608,0.0599,0.0591,0.0592,0.0585,0.0571,0.0572,0.0574,0.0568,0.0555,0.0542,0.0537,0.0533,0.0519,0.0503,0.0503,0.0475,0.0486,0.0491,0.0485,0.0461,0.0462,0.046,0.0437,0.0423,0.042,0.0425,0.0423,0.043,0.0434,0.0429,0.0431,0.0425,0.042,0.0417,0.0418,0.0412,0.0408,0.0414,0.0418,0.042,0.0421,0.0423,0.0435,0.0435,0.0401,0.0392,0.0377,0.0362,0.0343,0.0308,0.0296],"forecast_3":[0.0843,0.0837,0.0795,0.0793,0.0798,0.0798,0.0804,0.0783,0.0791,0.0799,0.0799,0.08,0.0805,0.0805,0.0789,0.0774,0.0781,0.0779,0.078,0.0777,0.0776,0.074,0.0735,0.0733,0.0731,0.0729,0.0727,0.0726,0.0735,0.0748,0.0769,0.0771,0.0769,0.0769,0.0771,0.0748,0.0746,0.0697,0.0696,0.0696,0.069,0.0683,0.0666,0.0673,0.0661,0.0595,0.0586,0.0592,0.0577,0.0566,0.0554,0.0544,0.0533,0.0522,0.0515,0.0508,0.0501,0.0493,0.0491,0.0494,0.0493,0.0491,0.0467,0.046,0.047,0.0449,0.0454,0.0454,0.0467,0.0467,0.0479,0.0463,0.0465,0.045,0.0457,0.0465,0.0462,0.0453,0.0456,0.0466,0.047,0.0476,0.0485,0.0488,0.0425,0.0394,0.0377,0.036,0.0344,0.0336,0.0312],"forecast_4":[0.0953,0.0951,0.0937,0.0937,0.0937,0.0932,0.0925,0.092,0.0908,0.0905,0.0904,0.0904,0.0897,0.0897,0.0888,0.0867,0.087,0.087,0.087,0.0876,0.0829,0.083,0.0838,0.0824,0.0819,0.0819,0.0816,0.0812,0.0808,0.0803,0.0799,0.0795,0.0791,0.0786,0.0782,0.0775,0.0797,0.0789,0.0782,0.0776,0.077,0.0764,0.0753,0.0758,0.0757,0.0757,0.0756,0.0757,0.0728,0.0711,0.0713,0.071,0.0711,0.0711,0.0712,0.0712,0.0712,0.0712,0.071,0.0709,0.068,0.0677,0.0672,0.0661,0.0661,0.066,0.066,0.066,0.0659,0.0659,0.0658,0.0658,0.0658,0.0657,0.0657,0.0665,0.0664,0.0662,0.0643,0.0637,0.0652,0.0658,0.0659,0.0658,0.0628,0.0592,0.0574,0.0556,0.0537,0.0526,0.0522],"model":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0399,0.0396,0.0406,0.0406,0.0408,0.0653,0.0676,0.0676,0.0676,0.0672,0.0672,0.0546,0.0563,0.0563,0.0563,0.0545,0.0531,0.0509,0.0535,0.0558,0.0558,0.0578,0.0567,0.0557,0.0561,0.0544,0.0507,0.0529,0.0514,0.0484,0.0488],"model_original":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0397,0.0396,0.0406,0.0406,0.0408,0.0396,0.0403,0.0403,0.0403,0.0406,0.0406,0.0403,0.0408,0.0408,0.0408,0.0396,0.0381,0.0371,0.0373,0.0378,0.0378,0.0378,0.0386,0.0363,0.0366,0.0353,0.0329,0.0325,0.032,0.03,0.0301]}},"house":{"dates":["2026-08-05","2026-08-06","2026-08-07","2026-08-08","2026-08-09","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-16","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-23","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-30","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-05","2026-09-06","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-20","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-10","2026-10-11","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-17","2026-10-18","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-24","2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03"],"names":{},"series":{"polymarket":[0.0367,0.0367,0.0367,0.0366,0.0364,0.0362,0.0359,0.0357,0.0355,0.0353,0.0351,0.0349,0.0347,0.0346,0.0344,0.0345,0.0345,0.0344,0.0345,0.0343,0.0343,0.0342,0.034,0.0338,0.0337,0.0337,0.0335,0.0334,0.0333,0.0323,0.0319,0.0321,0.0322,0.032,0.0323,0.0325,0.0318,0.0319,0.0318,0.0319,0.0315,0.0312,0.0313,0.0311,0.0309,0.0306,0.0306,0.0307,0.0302,0.0301,0.03,0.0299,0.0298,0.0298,0.0299,0.0299,0.0299,0.0298,0.0298,0.0295,0.0291,0.0291,0.0288,0.0282,0.0281,0.0275,0.0275,0.0277,0.0278,0.028,0.028,0.0277,0.0277,0.0277,0.0273,0.0273,0.0269,0.0269,0.026,0.0244,0.0238,0.0233,0.0227,0.022,0.0218,0.0203,0.0199,0.0194,0.0187,0.0191,0.0189],"kalshi":[0.0367,0.0367,0.0367,0.0366,0.0365,0.0364,0.0363,0.0362,0.036,0.0361,0.0364,0.0365,0.0364,0.0369,0.0344,0.0354,0.0347,0.0344,0.0357,0.0355,0.0343,0.0342,0.034,0.0338,0.0337,0.0337,0.0335,0.0334,0.0333,0.0323,0.0319,0.0329,0.0322,0.032,0.0323,0.0325,0.0318,0.0326,0.0326,0.0319,0.0315,0.0312,0.0313,0.0311,0.0318,0.0306,0.0318,0.0322,0.0315,0.0311,0.0307,0.0304,0.0304,0.0308,0.0307,0.0299,0.0299,0.0298,0.0298,0.0295,0.0291,0.0291,0.0288,0.0282,0.0281,0.0284,0.0275,0.0277,0.0278,0.028,0.028,0.0277,0.0277,0.0277,0.0273,0.0273,0.0269,0.0269,0.0245,0.0244,0.0238,0.0233,0.0227,0.0228,0.0218,0.0203,0.0199,0.0194,0.0187,0.0183,0.0189],"forecast_1":[0.0362,0.0348,0.0344,0.0344,0.0348,0.035,0.035,0.0349,0.0346,0.0347,0.0348,0.0349,0.0351,0.0353,0.0351,0.0351,0.0351,0.0351,0.0351,0.035,0.0348,0.0347,0.0343,0.0343,0.0342,0.0343,0.0341,0.0341,0.0339,0.0337,0.034,0.034,0.0342,0.0345,0.0349,0.0339,0.0332,0.0309,0.0307,0.0306,0.0297,0.0292,0.0287,0.028,0.0284,0.0283,0.0288,0.0283,0.0276,0.0267,0.0264,0.0262,0.0262,0.0262,0.0261,0.0242,0.024,0.024,0.0243,0.0244,0.0244,0.0244,0.0237,0.0236,0.0235,0.0229,0.0236,0.0239,0.0239,0.0239,0.0231,0.0233,0.0232,0.0231,0.0231,0.0227,0.0231,0.0227,0.0227,0.0224,0.0225,0.0228,0.0232,0.0239,0.0244,0.0244,0.0244,0.0249,0.0251,0.0252,0.0258],"forecast_2":[0.0367,0.0361,0.0361,0.0362,0.0361,0.036,0.0353,0.0354,0.0355,0.0353,0.0354,0.0357,0.0357,0.0358,0.0356,0.0368,0.037,0.037,0.037,0.037,0.0367,0.0369,0.0366,0.0366,0.0366,0.0365,0.0365,0.0364,0.0375,0.0391,0.0373,0.0373,0.0373,0.0373,0.0375,0.0368,0.0369,0.0355,0.0353,0.0352,0.0352,0.0347,0.0337,0.0337,0.0337,0.0313,0.0308,0.0315,0.0307,0.0301,0.0296,0.0293,0.0293,0.0292,0.0288,0.028,0.0277,0.0275,0.0275,0.0272,0.0272,0.0272,0.0271,0.0271,0.0269,0.0263,0.0262,0.0269,0.0269,0.0274,0.0274,0.0266,0.0263,0.0262,0.0262,0.025,0.0245,0.0247,0.0237,0.0236,0.0237,0.0236,0.0235,0.0237,0.0239,0.0231,0.0223,0.0224,0.0222,0.0218,0.0219],"forecast_3":[0.0447,0.0444,0.0442,0.0442,0.0442,0.0444,0.0445,0.044,0.0442,0.0451,0.0451,0.0451,0.0443,0.044,0.044,0.044,0.0439,0.0439,0.0439,0.0438,0.0436,0.0435,0.043,0.0445,0.0445,0.0445,0.044,0.044,0.0441,0.044,0.044,0.044,0.044,0.0438,0.0433,0.0432,0.0437,0.0435,0.0435,0.0435,0.0432,0.0432,0.0431,0.0425,0.042,0.042,0.042,0.042,0.0416,0.0412,0.0406,0.0407,0.0407,0.0407,0.0377,0.0373,0.0374,0.0372,0.0374,0.0374,0.0369,0.0368,0.0372,0.0368,0.0366,0.0364,0.0363,0.0364,0.0364,0.0362,0.0362,0.036,0.036,0.0355,0.0357,0.0359,0.0357,0.0353,0.0334,0.0334,0.0333,0.0328,0.0314,0.0313,0.0313,0.0313,0.0308,0.0297,0.0295,0.0295,0.0295],"forecast_4":[0.0468,0.0464,0.0462,0.0462,0.0462,0.0458,0.0448,0.0444,0.0441,0.044,0.044,0.0442,0.0441,0.0441,0.0441,0.0441,0.0441,0.0441,0.0441,0.0441,0.0441,0.0438,0.0435,0.0432,0.0431,0.0431,0.0433,0.0433,0.0433,0.0434,0.0435,0.0435,0.0435,0.042,0.042,0.0416,0.0415,0.041,0.041,0.041,0.041,0.0405,0.0397,0.0403,0.0405,0.0405,0.0405,0.0409,0.0407,0.0405,0.04,0.0403,0.0403,0.0404,0.0404,0.0395,0.0393,0.0385,0.0382,0.0382,0.0385,0.0386,0.0387,0.0387,0.0387,0.037,0.0369,0.0371,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0373,0.0376,0.0375,0.037,0.0342,0.034,0.034,0.034,0.0326,0.0326,0.0325,0.0318,0.0312,0.0315,0.0314,0.0306,0.0305],"model":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0437,0.0437,0.0444,0.0444,0.0436,0.0476,0.0464,0.0464,0.0464,0.0461,0.0461,0.0445,0.0446,0.0446,0.0446,0.0437,0.0424,0.0417,0.0415,0.0434,0.0434,0.0434,0.0438,0.0434,0.0433,0.043,0.0421,0.0432,0.0423,0.0415,0.0416],"model_original":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0438,0.0437,0.0444,0.0444,0.0436,0.0437,0.0416,0.0416,0.0416,0.0411,0.0411,0.0437,0.0438,0.0438,0.0438,0.0428,0.0419,0.0412,0.0403,0.0425,0.0425,0.0428,0.0429,0.0424,0.0423,0.0416,0.041,0.0419,0.0409,0.0408,0.0407]}},"governor":{"dates":["2026-08-05","2026-08-06","2026-08-07","2026-08-08","2026-08-09","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-16","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-23","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-30","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-05","2026-09-06","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-20","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-10","2026-10-11","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-17","2026-10-18","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-24","2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03"],"names":{"forecast_1":"Silver Bulletin","forecast_2":"DDHQ","forecast_3":"Race to the WH"},"series":{"polymarket":[0.0637,0.0636,0.0627,0.0637,0.063,0.0623,0.0637,0.054,0.0533,0.0544,0.0543,0.0541,0.0537,0.0523,0.0512,0.0519,0.054,0.0529,0.0525,0.0526,0.0517,0.0505,0.0498,0.0493,0.0487,0.0498,0.0491,0.0477,0.0481,0.0482,0.0485,0.0479,0.0487,0.0487,0.0494,0.0491,0.0485,0.0473,0.0442,0.0459,0.0457,0.0452,0.0468,0.0446,0.0445,0.0448,0.0441,0.0422,0.0415,0.0408,0.0404,0.0409,0.0414,0.0425,0.0458,0.0446,0.0446,0.0463,0.0477,0.0435,0.0427,0.0405,0.0392,0.0404,0.0412,0.0415,0.0428,0.0443,0.0441,0.0426,0.0428,0.0418,0.0414,0.0405,0.0395,0.0381,0.0363,0.0362,0.0321,0.0311,0.0314,0.0314,0.0299,0.0279,0.0276,0.0269,0.0264,0.0268,0.0266,0.0262,0.026],"kalshi":[0.0637,0.0636,0.0627,0.0637,0.063,0.0623,0.0581,0.054,0.0533,0.0544,0.0543,0.0541,0.0537,0.0525,0.0544,0.0519,0.054,0.0529,0.0525,0.0526,0.0517,0.0505,0.0498,0.0493,0.0503,0.0498,0.0491,0.0477,0.0481,0.0482,0.0485,0.0479,0.0487,0.0487,0.0494,0.0491,0.0485,0.0473,0.0479,0.0487,0.0481,0.0484,0.0468,0.0446,0.0463,0.0448,0.0446,0.0422,0.0415,0.0425,0.0432,0.0446,0.045,0.046,0.0458,0.0447,0.0466,0.0481,0.0477,0.0467,0.0449,0.0441,0.0419,0.0443,0.0445,0.0448,0.0474,0.0468,0.0468,0.0465,0.0449,0.0418,0.0414,0.0421,0.0411,0.0409,0.0365,0.0324,0.0321,0.0311,0.0314,0.0314,0.0299,0.0304,0.0296,0.0269,0.0286,0.0291,0.0292,0.0282,0.0286],"forecast_1":[0.055,0.055,0.055,0.055,0.055,0.0553,0.0546,0.0554,0.0553,0.0564,0.056,0.0552,0.0556,0.0555,0.0562,0.0555,0.0553,0.054,0.0537,0.054,0.0535,0.0532,0.0526,0.0529,0.0529,0.0529,0.0529,0.0527,0.0582,0.0598,0.0603,0.0602,0.0602,0.0603,0.0602,0.0591,0.0526,0.0501,0.05,0.0499,0.0507,0.0501,0.0494,0.0484,0.0515,0.0436,0.043,0.044,0.0406,0.0396,0.039,0.0429,0.0437,0.0437,0.0393,0.0359,0.0369,0.0364,0.0373,0.0375,0.036,0.0359,0.0366,0.0359,0.0351,0.0363,0.0363,0.0369,0.0369,0.0382,0.0394,0.0387,0.039,0.0388,0.0389,0.0395,0.0394,0.0393,0.0384,0.0385,0.0383,0.0383,0.04,0.039,0.0387,0.0347,0.0357,0.0346,0.033,0.0351,0.0333],"forecast_2":[0.0727,0.0734,0.0724,0.0723,0.0723,0.0721,0.0711,0.0666,0.0658,0.0667,0.0667,0.0667,0.0663,0.0661,0.066,0.0664,0.0664,0.0664,0.0664,0.0666,0.0654,0.0656,0.0654,0.0661,0.0662,0.0662,0.0654,0.0644,0.0636,0.064,0.0644,0.0644,0.0644,0.0641,0.0636,0.0637,0.0621,0.0618,0.0619,0.0619,0.0624,0.0636,0.0639,0.0627,0.0612,0.0611,0.0611,0.0611,0.0596,0.0588,0.0585,0.0571,0.0571,0.0571,0.0583,0.0578,0.0578,0.058,0.0577,0.0577,0.056,0.056,0.0556,0.0544,0.0547,0.0555,0.0558,0.056,0.0561,0.0557,0.0551,0.0552,0.055,0.0544,0.0546,0.0544,0.0546,0.0541,0.0528,0.0525,0.0522,0.0526,0.0522,0.0516,0.0512,0.0499,0.0498,0.0505,0.0489,0.0481,0.0439],"forecast_3":[0.08,0.08,0.0777,0.0776,0.0776,0.0772,0.0769,0.073,0.0727,0.0727,0.0748,0.0716,0.0713,0.0727,0.0726,0.0726,0.0726,0.0714,0.0713,0.0713,0.0715,0.0715,0.0715,0.0727,0.0727,0.0727,0.0727,0.0727,0.0727,0.0727,0.0727,0.0727,0.0727,0.0727,0.072,0.0697,0.0633,0.0626,0.0626,0.0626,0.0638,0.0671,0.0701,0.066,0.0658,0.0663,0.0664,0.0659,0.0635,0.0634,0.0672,0.0673,0.0673,0.0673,0.0673,0.0673,0.0624,0.0627,0.0627,0.0626,0.0617,0.062,0.063,0.0631,0.0631,0.0631,0.0631,0.0631,0.0623,0.0623,0.0612,0.0611,0.0611,0.0611,0.0611,0.0633,0.0644,0.0644,0.064,0.0639,0.0639,0.0639,0.0639,0.0639,0.0579,0.0574,0.0551,0.055,0.0537,0.0496,0.0493],"model":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0381,0.0372,0.038,0.038,0.0372,0.0538,0.0533,0.0533,0.0533,0.054,0.054,0.0543,0.0551,0.0551,0.0551,0.0533,0.0537,0.0539,0.0542,0.0564,0.0564,0.0555,0.0571,0.0534,0.0534,0.0534,0.0532,0.0534,0.0527,0.0583,0.0572],"model_original":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0381,0.0372,0.038,0.038,0.0372,0.0372,0.0369,0.0369,0.0369,0.0374,0.0374,0.038,0.0388,0.0388,0.0388,0.0371,0.0379,0.0358,0.0363,0.0374,0.0374,0.0371,0.0395,0.0349,0.0347,0.0333,0.0326,0.0336,0.0321,0.0339,0.0344]}}};
+  const root = document.currentScript.closest(".brier-viz");
+  const $ = (s) => root.querySelector(s);
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  // Legend order; the model line's data comes from the selected variant.
+  const SERIES = [
+    { key: "model", label: "My model", cls: "model", end: true },
+    { key: "polymarket", label: "Polymarket", cls: "polymarket", end: true },
+    { key: "kalshi", label: "Kalshi", cls: "kalshi", end: true },
+    { key: "forecast_1", label: "Forecast A", cls: "forecast" },
+    { key: "forecast_2", label: "Forecast B", cls: "forecast" },
+    { key: "forecast_3", label: "Forecast C", cls: "forecast" },
+    { key: "forecast_4", label: "Forecast D", cls: "forecast" },
+  ];
+  const TABS = [["senate", "Senate"], ["house", "House"], ["governor", "Governor"]];
+  const color = (s, on) => `var(--s-${s.cls === "forecast" && on ? "forecast-hi" : s.cls})`;
+  const width = (s, on) => (s.cls === "model" ? 3.5 : s.cls === "forecast" ? (on ? 2.5 : 1.5) : 2.5);
+  const dayLabel = (d) => (d === 0 ? "Election Day" : `${d} day${d === 1 ? "" : "s"} out`);
+  const dateLabel = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  let office = "senate";
+  let variant = "model";
+  let focus = null; // highlighted series key
+  let hoverDay = null; // day under the cursor; the legend shows Election Day otherwise
+
+  for (const [key, label] of TABS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.dataset.key = key;
+    b.addEventListener("click", () => { office = key; render(); });
+    $(".bv-tabs").appendChild(b);
+  }
+  const syncTabs = () => { for (const b of $(".bv-tabs").children) b.setAttribute("aria-pressed", b.dataset.key === office); };
+  // On = the model as published (with the Oct. 9 commit); off = the replay without it.
+  $(".bv-switch").addEventListener("click", (e) => {
+    const on = e.currentTarget.getAttribute("aria-checked") !== "true";
+    e.currentTarget.setAttribute("aria-checked", on);
+    variant = on ? "model" : "model_original";
+    render();
+  });
+
+  const values = (s) => DATA[office].series[s.key === "model" ? variant : s.key];
+  function seriesFor() {
+    const names = DATA[office].names || {};
+    return SERIES.filter((s) => DATA[office].series[s.key]).map((s) => ({ ...s, label: names[s.key] || s.label }));
+  }
+
+  // Follow the blog's theme: take its text color as ink and pick the light or dark series steps
+  // from how light the text is.
+  function syncTheme() {
+    const ink = getComputedStyle(root.parentElement || root).color;
+    const [r, g, b] = ink.match(/[\d.]+/g).map(Number);
+    root.style.setProperty("--ink", ink);
+    root.classList.toggle("bv-dark", 0.2126 * r + 0.7152 * g + 0.0722 * b > 140);
+  }
+
+  function setFocus(key) {
+    focus = key;
+    const svg = $(".bv-plot svg");
+    if (!svg) return;
+    svg.classList.toggle("bv-dim", !!key);
+    for (const s of seriesFor()) {
+      const on = s.key === key;
+      for (const n of root.querySelectorAll(`[data-s="${s.key}"]`)) {
+        n.classList.toggle("bv-on", on);
+        if (n.classList.contains("bv-line")) {
+          n.style.stroke = color(s, on);
+          n.style.strokeWidth = width(s, on);
+        }
+      }
+    }
+    const line = svg.querySelector(`.bv-line[data-s="${key}"]`);
+    if (line) line.parentNode.appendChild(line);
+  }
+
+  function renderLegend() {
+    const ul = $(".bv-legend");
+    ul.replaceChildren();
+    for (const s of seriesFor()) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `bv-${s.cls}`;
+      b.dataset.s = s.key;
+      const i = document.createElement("i");
+      i.style.borderColor = color(s, s.cls === "forecast");
+      const v = document.createElement("b");
+      const name = document.createElement("span");
+      name.textContent = s.label;
+      b.append(i, v, name);
+      b.addEventListener("pointerenter", () => setFocus(s.key));
+      b.addEventListener("pointerleave", () => setFocus(null));
+      b.addEventListener("focus", () => setFocus(s.key));
+      b.addEventListener("blur", () => setFocus(null));
+      li.appendChild(b);
+      ul.appendChild(li);
+    }
+    // Keep a slot for every series, so the legend (and the chart under it) never changes height.
+    for (let k = seriesFor().length; k < SERIES.length; k++) {
+      const li = document.createElement("li");
+      li.className = "bv-empty";
+      li.innerHTML = "<button type='button' tabindex='-1'><i></i><b>0.000</b><span>–</span></button>";
+      ul.appendChild(li);
+    }
+  }
+
+  // Fill the legend's numbers for the hovered day (Election Day when not hovering).
+  function updateReadout() {
+    const day = hoverDay ?? 0;
+    const i = 90 - day;
+    $(".bv-day").textContent = `Brier score, ${dayLabel(day)} (${dateLabel(DATA[office].dates[i])})`;
+    for (const s of seriesFor()) {
+      const v = values(s)[i];
+      const b = $(`.bv-legend [data-s="${s.key}"] b`);
+      if (b) b.textContent = v == null ? "–" : v.toFixed(3);
+    }
+    if (geom) {
+      geom.cross.setAttribute("x1", geom.x(day));
+      geom.cross.setAttribute("x2", geom.x(day));
+      geom.cross.setAttribute("opacity", hoverDay == null ? 0 : 0.6);
+    }
+  }
+
+  function niceTicks(lo, hi) {
+    const step = [0.005, 0.01, 0.02, 0.025, 0.05].find((s) => (hi - lo) / s <= 7) || 0.05;
+    const ticks = [];
+    for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) ticks.push(+t.toFixed(4));
+    return ticks;
+  }
+
+  let geom = null;
+  function render() {
+    syncTabs();
+    renderLegend();
+
+    const W = Math.max(300, $(".bv-plot").clientWidth);
+    const H = Math.round(Math.min(420, Math.max(260, W * 0.5)));
+    const m = { t: 10, r: W < 520 ? 12 : 92, b: 28, l: 44 };
+    // Fix the y range across both model versions, so toggling moves only the model line.
+    const all = [...seriesFor().map(values), DATA[office].series.model_original].flat().filter((v) => v != null);
+    const pad = (Math.max(...all) - Math.min(...all)) * 0.08;
+    const lo = Math.max(0, Math.min(...all) - pad), hi = Math.max(...all) + pad;
+    const x = (day) => m.l + ((90 - day) / 90) * (W - m.l - m.r);
+    const y = (v) => m.t + ((v - lo) / (hi - lo)) * (H - m.t - m.b); // inverted: low = top
+
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img",
+      "aria-label": `Brier score over time, ${office}` });
+    for (const t of niceTicks(lo, hi)) {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: "var(--grid)" }, svg);
+      el("text", { x: m.l - 6, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = t.toFixed(3);
+    }
+    for (const t of [90, 60, 45, 30, 0]) {
+      const lab = el("text", { x: x(t), y: H - 8, "text-anchor": t === 0 ? "end" : t === 90 ? "start" : "middle" }, svg);
+      lab.textContent = t === 0 ? "Election Day" : t === 90 ? "90 days out" : t;
+    }
+    el("line", { x1: x(0), x2: x(0), y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-dasharray": "2 3" }, svg);
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-width": 1, opacity: 0 }, svg);
+    geom = { x, cross };
+
+    const lines = el("g", {}, svg);
+    const hits = el("g", {}, svg);
+    // Draw gray lines first so the colored ones sit on top.
+    for (const s of seriesFor().reverse()) {
+      const vals = values(s);
+      let path = "", pen = false;
+      vals.forEach((v, i) => {
+        if (v == null) { pen = false; return; }
+        path += `${pen ? "L" : "M"}${x(90 - i).toFixed(1)},${y(v).toFixed(1)}`;
+        pen = true;
+      });
+      const p = el("path", { d: path, class: "bv-line", "data-s": s.key }, lines);
+      p.style.stroke = color(s, false);
+      p.style.strokeWidth = width(s, false);
+      const h = el("path", { d: path, class: "bv-hit", "data-s": s.key }, hits);
+      h.addEventListener("pointerenter", () => setFocus(s.key));
+      h.addEventListener("pointerleave", () => setFocus(null));
+      if (s.end && W >= 520) {
+        const t = el("text", { x: x(0) + 6, y: y(vals[vals.length - 1]) + 4, class: "bv-end", "data-s": s.key }, svg);
+        t.textContent = s.label;
+        t.style.fill = "var(--ink-2)";
+        t.style.fontWeight = s.cls === "model" ? 600 : 400;
+      }
+    }
+    // De-overlap end labels
+    const ends = [...svg.querySelectorAll(".bv-end")].sort((a, b) => a.getAttribute("y") - b.getAttribute("y"));
+    for (let i = 1; i < ends.length; i++) {
+      const prev = +ends[i - 1].getAttribute("y"), cur = +ends[i].getAttribute("y");
+      if (cur - prev < 14) ends[i].setAttribute("y", prev + 14);
+    }
+    svg.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const px = ((e.clientX - r.left) / r.width) * W;
+      const day = Math.round(90 - ((px - m.l) / (W - m.l - m.r)) * 90);
+      hoverDay = day >= 0 && day <= 90 ? day : null;
+      updateReadout();
+    });
+    svg.addEventListener("pointerleave", () => { hoverDay = null; setFocus(null); updateReadout(); });
+
+    $(".bv-plot").replaceChildren(svg);
+    setFocus(focus);
+    updateReadout();
+  }
+
+  syncTheme();
+  render();
+  // Re-sync when the blog's theme toggle or the OS setting changes.
+  const resync = () => requestAnimationFrame(syncTheme);
+  for (const n of [document.documentElement, document.body])
+    new MutationObserver(resync).observe(n, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resync);
+  let raf;
+  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }).observe($(".bv-plot"));
+})();
+</script>
+</figure>
