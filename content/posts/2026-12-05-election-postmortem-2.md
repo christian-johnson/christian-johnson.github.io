@@ -1,7 +1,7 @@
 ---
 layout: post
 title: A follow up election forecast postmortem
-date: 2026-12-15
+date: 2026-12-05
 description: A follow up to the previous postmortem.
 ---
 
