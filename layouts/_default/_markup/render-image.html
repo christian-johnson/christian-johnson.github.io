@@ -108,7 +108,7 @@
 
 {{- /* Look up a pre-signed entry by the raw destination (e.g. /img/foo_signed.jpg). */ -}}
 {{- $signed := false -}}
-{{- $signedData := index site.Data "c2pa-images" -}}
+{{- $signedData := index hugo.Data "c2pa-images" -}}
 {{- if and (not $isRemote) $signedData -}}
   {{- $signed = index $signedData .Destination -}}
 {{- end -}}

@@ -1,32 +1,9 @@
 {{ $item := . }}
-{{ $featured := "" }}
+{{/* Images are served straight from static/ (not processed as Hugo resources)
+     so their C2PA signatures survive. Use a pre-sized *_800 variant where one exists. */}}
 {{ $featuredURL := "" }}
-{{ $imagePath := $item.image }}
-
-{{ with $imagePath }}
-  {{ if or (strings.HasPrefix . "http:") (strings.HasPrefix . "https:") }}
-    {{ $featuredURL = . }}
-  {{ else }}
-    {{/* Try exact path */}}
-    {{ $featured = resources.Get . }}
-    
-    {{/* Try with leading slash if not found */}}
-    {{ if not $featured }}
-        {{ $featured = resources.Get (printf "/%s" .) }}
-    {{ end }}
-    
-    {{/* Fallback to static path if resource not found (only works if file is in static/) */}}
-    {{ if not $featured }}
-      {{ $featuredURL = . | relURL }}
-    {{ end }}
-  {{ end }}
-{{ end }}
-
-{{ with $featured }}
-  {{ $featuredURL = .RelPermalink }}
-  {{ if ne .MediaType.SubType "svg" }}
-    {{ $featuredURL = (.Resize "600x").RelPermalink }}
-  {{ end }}
+{{ with $item.image }}
+  {{ $featuredURL = cond (strings.HasPrefix . "http") . (relURL .) }}
 {{ end }}
 
 <article class="relative min-h-full w-full overflow-hidden rounded-lg border border-primary-500 dark:border-neutral-600">

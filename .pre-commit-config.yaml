@@ -4,6 +4,9 @@
 #
 # See https://pre-commit.com for more information
 
+# Never touch the theme (a submodule) or generated output.
+exclude: ^(themes|public|resources)/
+
 repos:
   # Pre-commit hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks

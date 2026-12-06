@@ -1,17 +1,16 @@
 # -- Markup --
-# These settings are required for the theme to function.
-[markup]
-  [markup.goldmark]
-    [markup.goldmark.extensions]
-      [markup.goldmark.extensions.passthrough]
-        enable = true
-        [markup.goldmark.extensions.passthrough.delimiters]
-          block = [['\[', '\]'], ['$$', '$$']]
-          inline = [['\(', '\)']]
-[params]
-  math = true
-  
+# Everything in this file already lives under [markup] (the file name is the
+# top-level key), so don't wrap it in another [markup] table.
+
+[goldmark.extensions.passthrough]
+  enable = true
+  [goldmark.extensions.passthrough.delimiters]
+    block = [['\[', '\]'], ['$$', '$$']]
+    inline = [['\(', '\)']]
+
 [highlight]
+  # Emit CSS classes rather than inline styles, so the Nord palette in
+  # assets/css/custom.css controls code colours.
   noClasses = false
 
 [tableOfContents]

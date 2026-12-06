@@ -17,6 +17,8 @@
           {{/* Static file - use as-is without processing */}}
           <img
             class="mb-2 h-48 w-48 rounded-full"
+            loading="eager"
+            fetchpriority="high"
             style="object-fit: cover;"
             width="192"
             height="192"
@@ -34,6 +36,8 @@
           {{ end }}
           <img
             class="mb-2 h-48 w-48 rounded-full"
+            loading="eager"
+            fetchpriority="high"
             width="192"
             height="192"
             alt="{{ $.Site.Params.Author.name | default `Author` }}"

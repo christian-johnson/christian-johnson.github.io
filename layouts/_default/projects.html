@@ -12,15 +12,8 @@
     </div>
   </section>
 
-  {{ $items := slice }}
-  {{ range site.Data.projects }}
-    {{ range .items }}
-      {{ $items = $items | append . }}
-    {{ end }}
-  {{ end }}
-
   <section class="w-full grid gap-8 sm:grid-cols-2 lg:grid-cols-3 mt-12">
-    {{ range $items }}
+    {{ range hugo.Data.projects }}
       {{ partial "project-card.html" . }}
     {{ end }}
   </section>

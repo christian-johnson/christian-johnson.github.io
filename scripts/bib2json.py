@@ -26,6 +26,8 @@ def main():
                     entry[field] = entry[field].replace('{', '').replace('}', '')
                     # Unescape common LaTeX characters
                     entry[field] = entry[field].replace('\\&', '&').replace('\\%', '%')
+                    # Drop inline-math dollar signs (e.g. $p$-wave -> p-wave); the card renders plain text
+                    entry[field] = entry[field].replace('$', '')
             
             if 'author' in entry:
                 # Split by ' and ' to get individual authors

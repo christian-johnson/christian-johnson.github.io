@@ -7,7 +7,7 @@
 
 colorScheme = "nord"
 defaultAppearance = "dark" # valid options: light or dark
-autoSwitchAppearance = false
+autoSwitchAppearance = true # follow the reader's OS light/dark setting
 
 enableA11y = false
 enableSearch = true

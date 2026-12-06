@@ -123,9 +123,17 @@
   aspect-ratio: 16 / 9;
 }
 
-/* Missing Tailwind Utility Classes for Projects Layout */
+/*
+  Utility classes our custom layouts use that Blowfish's pre-compiled Tailwind
+  build doesn't include. Any new class in layouts/ needs to exist in
+  themes/blowfish/assets/css/compiled/main.css or be added here.
+*/
 .gap-8 {
   gap: 2rem;
+}
+
+.w-48 {
+  width: 12rem;
 }
 
 @media (min-width: 1024px) {

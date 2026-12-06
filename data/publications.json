@@ -6,7 +6,7 @@
         "html": "https://protectdemocracy.org/work/what-gerrymandering-costs-voters/",
         "publisher": "Protect Democracy",
         "year": "2026",
-        "author": "Ben Radersdorf, Christian Johnson, and Drew Penrose",
+        "author": "Radersdorf, Ben, Johnson, Christian, Penrose, Drew",
         "title": "Gerrymandering Whiplash",
         "ENTRYTYPE": "article",
         "ID": "radersdorf2026gerrymandering",
@@ -14,7 +14,7 @@
         "author_list": [
           "Radersdorf, Ben",
           "Johnson, Christian",
-          "Penrose, Drew" 
+          "Penrose, Drew"
         ]
       }
     ]
@@ -46,6 +46,7 @@
     "year": "2023",
     "items": [
       {
+        "publisher": "Protect Democracy",
         "html": "https://protectdemocracy.org/work/generative-ai-make-election-threats-worse/",
         "url": "https://protectdemocracy.org/work/generative-ai-make-election-threats-worse/",
         "month": "November",
@@ -85,6 +86,7 @@
     "items": [
       {
         "html": "https://www.rand.org/pubs/research_reports/RRA997-1.html",
+        "publisher": "RAND",
         "year": "2022",
         "author": "Mayer, Lauren A, Shelton, William, Johnson, Christian, Adducchio, Daniel, Khan, Raza, Genc, Suzanne, Tarraf, Danielle C, Beyene, Nahom M",
         "title": "Improving the Technical Requirements Development Process for Weapon Systems",
@@ -121,6 +123,8 @@
       },
       {
         "pdf": "https://apps.dtic.mil/sti/trecms/pdf/AD1156753.pdf",
+        "html": "https://www.rand.org/pubs/working_papers/WRA1719-1.html",
+        "publisher": "RAND",
         "year": "2022",
         "author": "Johnson, Christian, Marcellino, William",
         "title": "Bag-of-words algorithms can supplement transformer sequence classification & improve model interpretability",
@@ -373,7 +377,7 @@
         "journal": "Phys. Rev. D",
         "collaboration": "Fermi-LAT Collaboration",
         "author": "Johnson, Christian, Caputo, Regina, Karwin, Christopher, Murgia, Simona, Ritz, Steve, Shelton, Jessie",
-        "title": "Search for gamma-ray emission from $p$-wave dark matter annihilation in the Galactic Center",
+        "title": "Search for gamma-ray emission from p-wave dark matter annihilation in the Galactic Center",
         "ENTRYTYPE": "article",
         "ID": "PhysRevD.99.103007",
         "key": "PhysRevD.99.103007",
