@@ -39,6 +39,14 @@
     "height": 1714,
     "variants": [
       {
+        "src": "/img/election_forecast_screenshot_signed_800.png",
+        "width": 800
+      },
+      {
+        "src": "/img/election_forecast_screenshot_signed_1280.png",
+        "width": 1280
+      },
+      {
         "src": "/img/election_forecast_screenshot_signed.png",
         "width": 2056
       }
@@ -103,6 +111,10 @@
     "height": 1686,
     "variants": [
       {
+        "src": "/img/rentbuy_vibecoding_signed_800.png",
+        "width": 800
+      },
+      {
         "src": "/img/rentbuy_vibecoding_signed.png",
         "width": 1274
       }
@@ -112,6 +124,10 @@
   "/img/sakharov-screenshot_signed.png": {
     "height": 1093,
     "variants": [
+      {
+        "src": "/img/sakharov-screenshot_signed_800.png",
+        "width": 800
+      },
       {
         "src": "/img/sakharov-screenshot_signed.png",
         "width": 1600
@@ -132,6 +148,14 @@
   "/img/upshot_rentbuy_signed.png": {
     "height": 1594,
     "variants": [
+      {
+        "src": "/img/upshot_rentbuy_signed_800.png",
+        "width": 800
+      },
+      {
+        "src": "/img/upshot_rentbuy_signed_1280.png",
+        "width": 1280
+      },
       {
         "src": "/img/upshot_rentbuy_signed.png",
         "width": 2064

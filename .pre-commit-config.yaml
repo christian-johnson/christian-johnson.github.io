@@ -51,12 +51,15 @@ repos:
 
   # Add C2PA signatures automatically
   - repo: https://github.com/christian-johnson/c2pa-hugo-pre-commit
-    rev: 1.2.0
+    rev: 1.3.0
     hooks:
       - id: sign-hugo-images-c2pa
         args:
           - --author-name=Christian Johnson
           - --source-dir=assets/img_unsigned
+          - --no-thumbnails
+          - --digital-source-type-for=*screenshot*=screenCapture
+          - --digital-source-type-for=*rentbuy*=screenCapture
 
   # - repo: https://github.com/gitleaks/gitleaks
   #   rev: v8.14.1
